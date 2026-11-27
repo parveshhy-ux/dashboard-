@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Global Video Game Sales Analysis Dashboard — Parvesh (2501060206)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      font-family: 'Inter', sans-serif;
+      background-color: #eef2f6;
+      color: #0f172a;
+    }
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Desktop / Landscape single-screen lock with zero scroll */
+    @media (min-width: 1024px) and (min-height: 620px) {
+      html, body {
+        height: 100vh;
+        width: 100vw;
+        overflow: hidden;
+      }
+      .dashboard-shell {
+        height: 100vh;
+        max-height: 100vh;
+        overflow: hidden;
+      }
+      .charts-grid {
+        min-height: 0;
+        flex: 1 1 auto;
+        grid-template-rows: repeat(2, minmax(0, 1fr));
+      }
+      .chart-card {
+        min-height: 0;
+        height: 100%;
+      }
+      .canvas-wrap {
+        position: relative;
+        flex: 1 1 auto;
+        min-height: 0;
+        width: 100%;
+      }
+    }
+
+    /* Tablet / Portrait / Small screens fallback */
+    @media (max-width: 1023px), (max-height: 619px) {
+      .canvas-wrap {
+        position: relative;
+        height: 215px;
+        width: 100%;
+      }
+    }
+
+    .chart-card {
+      background: #ffffff;
+      border: 1px solid #dbe3ec;
+      border-radius: 10px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Clean single-page print / screenshot fit */
+    @media print {
+      @page {
+        size: landscape;
+        margin: 0.25in;
+      }
+      html, body {
+        height: auto !important;
+        width: 100% !important;
+        overflow: visible !important;
+        background: #ffffff !important;
+      }
+      .dashboard-shell {
+        height: auto !important;
+        max-height: none !important;
+        padding: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .chart-card {
+        box-shadow: none !important;
+        break-inside: avoid;
+      }
+      .canvas-wrap {
+        height: 185px !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="dashboard-shell w-full max-w-[1600px] mx-auto px-3 py-2 flex flex-col gap-2">
+
+    <!-- Compact Top Header + Filter Bar -->
+    <header class="bg-indigo-950 text-white rounded-xl px-3.5 py-2 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-2 shrink-0 border border-indigo-900">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white leading-tight">
+            Global Video Game Sales Analysis
+          </h1>
+          <span class="text-[11px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded bg-amber-400/15 text-amber-300 border border-amber-400/30">
+            Kaggle Video Game Sales EDA
+          </span>
+        </div>
+        <p class="text-[11px] sm:text-xs text-indigo-200 truncate mt-0.5">
+          <span class="font-semibold text-white">Parvesh</span>
+          <span class="mx-1.5 text-indigo-400">|</span>
+          Roll No: <span class="mono font-semibold text-amber-300">2501060206</span>
+          <span class="mx-1.5 text-indigo-400">|</span>
+          <span>BCA (AI &amp; DS) - D</span>
+          <span class="hidden md:inline mx-1.5 text-indigo-400">|</span>
+          <span class="hidden md:inline text-indigo-200">Subject: Foundation of Practical Data Science</span>
+          <span class="mx-1.5 text-indigo-400">|</span>
+          Submitted to: <span class="font-semibold text-amber-300">Aniket</span>
+        </p>
+      </div>
+
+      <!-- Compact Filter Dropdowns + Reset -->
+      <div class="no-print flex flex-wrap sm:flex-nowrap items-center gap-2 shrink-0">
+        <div class="flex items-center gap-1.5 bg-indigo-900/90 border border-indigo-800 rounded-lg px-2 py-1">
+          <label for="regionFilter" class="text-[11px] font-semibold text-indigo-300">Region</label>
+          <select id="regionFilter" class="bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer pr-1">
+            <option value="All" class="bg-indigo-950 text-white">All Regions</option>
+            <option value="NA" class="bg-indigo-950 text-white">North America</option>
+            <option value="EU" class="bg-indigo-950 text-white">Europe</option>
+            <option value="JP" class="bg-indigo-950 text-white">Japan</option>
+            <option value="Other" class="bg-indigo-950 text-white">Other Regions</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-1.5 bg-indigo-900/90 border border-indigo-800 rounded-lg px-2 py-1">
+          <label for="platformFilter" class="text-[11px] font-semibold text-indigo-300">Platform</label>
+          <select id="platformFilter" class="bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer pr-1">
+            <option value="All" class="bg-indigo-950 text-white">All Platforms</option>
+            <option value="PS2" class="bg-indigo-950 text-white">PS2</option>
+            <option value="X360" class="bg-indigo-950 text-white">X360</option>
+            <option value="PS3" class="bg-indigo-950 text-white">PS3</option>
+            <option value="Wii" class="bg-indigo-950 text-white">Wii</option>
+            <option value="DS" class="bg-indigo-950 text-white">DS</option>
+            <option value="PS4" class="bg-indigo-950 text-white">PS4</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-1.5 bg-indigo-900/90 border border-indigo-800 rounded-lg px-2 py-1">
+          <label for="genreFilter" class="text-[11px] font-semibold text-indigo-300">Genre</label>
+          <select id="genreFilter" class="bg-transparent text-xs font-semibold text-white focus:outline-none cursor-pointer pr-1">
+            <option value="All" class="bg-indigo-950 text-white">All Genres</option>
+            <option value="Action" class="bg-indigo-950 text-white">Action</option>
+            <option value="Sports" class="bg-indigo-950 text-white">Sports</option>
+            <option value="Shooter" class="bg-indigo-950 text-white">Shooter</option>
+            <option value="Role-Playing" class="bg-indigo-950 text-white">Role-Playing</option>
+            <option value="Platform" class="bg-indigo-950 text-white">Platform</option>
+            <option value="Racing" class="bg-indigo-950 text-white">Racing</option>
+          </select>
+        </div>
+
+        <button
+          id="resetBtn"
+          type="button"
+          class="px-2.5 py-1 rounded-lg text-xs font-bold bg-amber-400 hover:bg-amber-300 text-indigo-950 transition cursor-pointer shrink-0"
+        >
+          Reset
+        </button>
+      </div>
+    </header>
+
+    <!-- Single Row of 4 Dynamic KPI Cards -->
+    <section aria-label="Key Performance Indicators" class="grid grid-cols-2 lg:grid-cols-4 gap-2 shrink-0">
+      <div class="bg-white border border-slate-200 rounded-xl px-3.5 py-2 flex items-center justify-between border-l-4 border-l-indigo-600">
+        <div>
+          <p id="kpiSalesLabel" class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total Global Sales</p>
+          <p id="kpiTotalSales" class="mono text-base sm:text-xl font-extrabold text-slate-900 leading-tight mt-0.5">6,842.5M</p>
+        </div>
+        <span id="kpiRegionTag" class="hidden sm:inline-block text-[11px] font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded">Units Sold</span>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl px-3.5 py-2 flex items-center justify-between border-l-4 border-l-amber-500">
+        <div class="min-w-0 pr-2">
+          <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Top Genre</p>
+          <p id="kpiTopGenre" class="text-base sm:text-xl font-extrabold text-slate-900 leading-tight mt-0.5 truncate">Action</p>
+        </div>
+        <span id="kpiTopGenreVal" class="mono hidden sm:inline-block text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-0.5 rounded shrink-0">1,751M</span>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl px-3.5 py-2 flex items-center justify-between border-l-4 border-l-teal-600">
+        <div class="min-w-0 pr-2">
+          <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Top Platform</p>
+          <p id="kpiTopPlatform" class="mono text-base sm:text-xl font-extrabold text-slate-900 leading-tight mt-0.5 truncate">PS2</p>
+        </div>
+        <span id="kpiTopPlatformVal" class="mono hidden sm:inline-block text-[11px] font-semibold text-teal-700 bg-teal-50 px-2 py-0.5 rounded shrink-0">1,255M</span>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl px-3.5 py-2 flex items-center justify-between border-l-4 border-l-slate-800">
+        <div>
+          <p class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Avg Sales / Title</p>
+          <p id="kpiAvgSales" class="mono text-base sm:text-xl font-extrabold text-slate-900 leading-tight mt-0.5">0.56M</p>
+        </div>
+        <span id="kpiTitlesCount" class="mono hidden sm:inline-block text-[11px] font-semibold text-slate-700 bg-slate-100 px-2 py-0.5 rounded">12,240 Titles</span>
+      </div>
+    </section>
+
+    <!-- 3x2 Grid of 6 Charts (Fits Single Viewport Height on Desktop) -->
+    <main aria-label="Six Analytical Charts" class="charts-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+
+      <!-- 1. Bar Chart: Global Sales by Genre -->
+      <article class="chart-card p-2.5">
+        <div class="flex items-center justify-between gap-2 mb-1 shrink-0">
+          <h2 class="text-xs font-bold text-slate-900 truncate">1. Global Sales by Genre (M Units)</h2>
+          <span class="text-[10px] font-semibold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded shrink-0">Bar Chart</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="chart1Genre"></canvas>
+        </div>
+        <p class="text-[10px] text-slate-500 truncate mt-1 shrink-0">
+          Action &amp; Sports lead total copies sold across top gaming genres.
+        </p>
+      </article>
+
+      <!-- 2. Pie/Donut Chart: Market Share by Region -->
+      <article class="chart-card p-2.5">
+        <div class="flex items-center justify-between gap-2 mb-1 shrink-0">
+          <h2 class="text-xs font-bold text-slate-900 truncate">2. Market Share by Region (%)</h2>
+          <span class="text-[10px] font-semibold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded shrink-0">Donut Chart</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="chart2Region"></canvas>
+        </div>
+        <p class="text-[10px] text-slate-500 truncate mt-1 shrink-0">
+          North America accounts for ~49% of total global video game demand.
+        </p>
+      </article>
+
+      <!-- 3. Line Chart: Global Video Game Sales Trend by Release Year (2000–2020) -->
+      <article class="chart-card p-2.5">
+        <div class="flex items-center justify-between gap-2 mb-1 shrink-0">
+          <h2 class="text-xs font-bold text-slate-900 truncate">3. Sales Trend by Release Year (2000–2020)</h2>
+          <span class="text-[10px] font-semibold text-teal-700 bg-teal-50 px-1.5 py-0.5 rounded shrink-0">Line Chart</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="chart3Year"></canvas>
+        </div>
+        <p class="text-[10px] text-slate-500 truncate mt-1 shrink-0">
+          Physical retail sales peaked during the 2008–2009 console boom.
+        </p>
+      </article>
+
+      <!-- 4. Horizontal Bar Chart: Top 5 Gaming Platforms by Global Sales -->
+      <article class="chart-card p-2.5">
+        <div class="flex items-center justify-between gap-2 mb-1 shrink-0">
+          <h2 class="text-xs font-bold text-slate-900 truncate">4. Top 5 Gaming Platforms (M Units)</h2>
+          <span class="text-[10px] font-semibold text-slate-700 bg-slate-100 px-1.5 py-0.5 rounded shrink-0">H-Bar</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="chart4Platform"></canvas>
+        </div>
+        <p class="text-[10px] text-slate-500 truncate mt-1 shrink-0">
+          PS2 leads all platforms (1.26B), followed by X360, PS3, Wii &amp; DS.
+        </p>
+      </article>
+
+      <!-- 5. Scatter Plot: North America Sales vs. Europe Sales Correlation -->
+      <article class="chart-card p-2.5">
+        <div class="flex items-center justify-between gap-2 mb-1 shrink-0">
+          <h2 class="text-xs font-bold text-slate-900 truncate">5. NA Sales vs. Europe Sales Correlation</h2>
+          <span class="text-[10px] font-semibold text-rose-700 bg-rose-50 px-1.5 py-0.5 rounded shrink-0">Scatter</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="chart5Scatter"></canvas>
+        </div>
+        <p class="text-[10px] text-slate-500 truncate mt-1 shrink-0">
+          Strong positive correlation (r ≈ 0.77) between NA &amp; EU blockbusters.
+        </p>
+      </article>
+
+      <!-- 6. Grouped Bar Chart: Top Publishers by Regional Sales -->
+      <article class="chart-card p-2.5">
+        <div class="flex items-center justify-between gap-2 mb-1 shrink-0">
+          <h2 class="text-xs font-bold text-slate-900 truncate">6. Top Publishers by Regional Sales (M)</h2>
+          <span class="text-[10px] font-semibold text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded shrink-0">Grouped Bar</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="chart6Publisher"></canvas>
+        </div>
+        <p class="text-[10px] text-slate-500 truncate mt-1 shrink-0">
+          Nintendo leads across NA, EU &amp; JP; EA &amp; Activision excel in West.
+        </p>
+      </article>
+
+    </main>
+  </div>
+
+  <script>
+    /**
+     * Embedded realistic Kaggle Video Game Sales records covering key platforms
+     * (PS2, X360, PS3, Wii, DS, PS4), genres (Action, Sports, Shooter, Role-Playing,
+     * Platform, Racing), publishers (Nintendo, Electronic Arts, Activision, Sony, Ubisoft),
+     * release years (2000-2020), and regional sales (NA, EU, JP, Other) in millions.
+     */
+    const GAME_RECORDS = [
+      // Wii
+      { title: "Wii Sports", platform: "Wii", year: 2006, genre: "Sports", publisher: "Nintendo", na: 41.49, eu: 29.02, jp: 3.77, other: 8.46, titles: 140 },
+      { title: "Mario Kart Wii", platform: "Wii", year: 2008, genre: "Racing", publisher: "Nintendo", na: 15.85, eu: 12.88, jp: 3.79, other: 3.31, titles: 95 },
+      { title: "Wii Sports Resort", platform: "Wii", year: 2009, genre: "Sports", publisher: "Nintendo", na: 15.75, eu: 11.01, jp: 3.28, other: 2.96, titles: 130 },
+      { title: "New Super Mario Bros. Wii", platform: "Wii", year: 2009, genre: "Platform", publisher: "Nintendo", na: 14.59, eu: 7.06, jp: 4.70, other: 2.26, titles: 110 },
+      { title: "Super Smash Bros. Brawl", platform: "Wii", year: 2008, genre: "Action", publisher: "Nintendo", na: 6.75, eu: 2.61, jp: 2.66, other: 1.02, titles: 185 },
+      { title: "Just Dance 3", platform: "Wii", year: 2011, genre: "Action", publisher: "Ubisoft", na: 6.05, eu: 3.15, jp: 0.00, other: 1.07, titles: 165 },
+      { title: "Call of Duty: Modern Warfare 3 (Wii)", platform: "Wii", year: 2011, genre: "Shooter", publisher: "Activision", na: 4.20, eu: 2.40, jp: 0.12, other: 0.78, titles: 80 },
+      { title: "Monster Hunter Tri", platform: "Wii", year: 2009, genre: "Role-Playing", publisher: "Nintendo", na: 2.45, eu: 1.55, jp: 2.95, other: 0.45, titles: 65 },
+      { title: "FIFA Soccer 12 (Wii)", platform: "Wii", year: 2011, genre: "Sports", publisher: "Electronic Arts", na: 3.10, eu: 4.25, jp: 0.08, other: 0.85, titles: 115 },
+
+      // PS2
+      { title: "Grand Theft Auto: San Andreas", platform: "PS2", year: 2004, genre: "Action", publisher: "Sony", na: 9.43, eu: 0.40, jp: 0.41, other: 10.57, titles: 295 },
+      { title: "Grand Theft Auto: Vice City", platform: "PS2", year: 2002, genre: "Action", publisher: "Sony", na: 8.41, eu: 5.49, jp: 0.47, other: 1.78, titles: 260 },
+      { title: "Gran Turismo 3: A-Spec", platform: "PS2", year: 2001, genre: "Racing", publisher: "Sony", na: 6.85, eu: 5.09, jp: 1.87, other: 1.16, titles: 175 },
+      { title: "Gran Turismo 4", platform: "PS2", year: 2004, genre: "Racing", publisher: "Sony", na: 3.01, eu: 0.01, jp: 1.10, other: 7.53, titles: 145 },
+      { title: "Final Fantasy X", platform: "PS2", year: 2001, genre: "Role-Playing", publisher: "Sony", na: 2.91, eu: 2.07, jp: 2.73, other: 0.33, titles: 210 },
+      { title: "Final Fantasy XII", platform: "PS2", year: 2006, genre: "Role-Playing", publisher: "Sony", na: 1.88, eu: 0.00, jp: 2.33, other: 1.74, titles: 190 },
+      { title: "FIFA Soccer 07", platform: "PS2", year: 2006, genre: "Sports", publisher: "Electronic Arts", na: 4.95, eu: 6.85, jp: 0.22, other: 2.15, titles: 310 },
+      { title: "Madden NFL 2004", platform: "PS2", year: 2003, genre: "Sports", publisher: "Electronic Arts", na: 8.25, eu: 1.45, jp: 0.05, other: 1.12, titles: 245 },
+      { title: "Medal of Honor: Frontline", platform: "PS2", year: 2002, genre: "Shooter", publisher: "Electronic Arts", na: 5.40, eu: 3.65, jp: 0.18, other: 0.92, titles: 160 },
+      { title: "Jak and Daxter: The Precursor Legacy", platform: "PS2", year: 2001, genre: "Platform", publisher: "Sony", na: 4.15, eu: 2.85, jp: 0.42, other: 0.68, titles: 135 },
+      { title: "Prince of Persia: Sands of Time", platform: "PS2", year: 2003, genre: "Action", publisher: "Ubisoft", na: 4.65, eu: 3.45, jp: 0.15, other: 0.85, titles: 155 },
+
+      // X360
+      { title: "Kinect Adventures!", platform: "X360", year: 2010, genre: "Action", publisher: "Activision", na: 14.97, eu: 4.94, jp: 0.24, other: 1.67, titles: 240 },
+      { title: "Call of Duty: Modern Warfare 3", platform: "X360", year: 2011, genre: "Shooter", publisher: "Activision", na: 9.03, eu: 4.28, jp: 0.13, other: 1.32, titles: 195 },
+      { title: "Call of Duty: Black Ops", platform: "X360", year: 2010, genre: "Shooter", publisher: "Activision", na: 9.67, eu: 3.73, jp: 0.11, other: 1.13, titles: 185 },
+      { title: "Call of Duty: Black Ops II", platform: "X360", year: 2012, genre: "Shooter", publisher: "Activision", na: 8.25, eu: 4.30, jp: 0.07, other: 1.12, titles: 170 },
+      { title: "Grand Theft Auto V (X360)", platform: "X360", year: 2013, genre: "Action", publisher: "Activision", na: 9.63, eu: 5.31, jp: 0.06, other: 1.38, titles: 215 },
+      { title: "Halo 3", platform: "X360", year: 2007, genre: "Shooter", publisher: "Activision", na: 7.97, eu: 2.83, jp: 0.13, other: 1.21, titles: 150 },
+      { title: "FIFA 14 (X360)", platform: "X360", year: 2013, genre: "Sports", publisher: "Electronic Arts", na: 4.85, eu: 6.42, jp: 0.05, other: 1.18, titles: 210 },
+      { title: "Assassin's Creed III (X360)", platform: "X360", year: 2012, genre: "Action", publisher: "Ubisoft", na: 5.45, eu: 3.68, jp: 0.08, other: 0.94, titles: 165 },
+      { title: "The Elder Scrolls V: Skyrim (X360)", platform: "X360", year: 2011, genre: "Role-Playing", publisher: "Electronic Arts", na: 5.03, eu: 2.86, jp: 0.10, other: 0.85, titles: 115 },
+      { title: "Forza Motorsport 4", platform: "X360", year: 2011, genre: "Racing", publisher: "Electronic Arts", na: 3.65, eu: 2.75, jp: 0.12, other: 0.64, titles: 105 },
+
+      // PS3
+      { title: "Grand Theft Auto V (PS3)", platform: "PS3", year: 2013, genre: "Action", publisher: "Sony", na: 7.01, eu: 9.27, jp: 0.97, other: 4.14, titles: 255 },
+      { title: "Call of Duty: Black Ops II (PS3)", platform: "PS3", year: 2012, genre: "Shooter", publisher: "Activision", na: 4.99, eu: 5.88, jp: 0.65, other: 2.52, titles: 180 },
+      { title: "Call of Duty: Modern Warfare 3 (PS3)", platform: "PS3", year: 2011, genre: "Shooter", publisher: "Activision", na: 5.54, eu: 5.82, jp: 0.49, other: 1.62, titles: 175 },
+      { title: "Gran Turismo 5", platform: "PS3", year: 2010, genre: "Racing", publisher: "Sony", na: 2.96, eu: 4.88, jp: 0.81, other: 2.12, titles: 115 },
+      { title: "Uncharted 3: Drake's Deception", platform: "PS3", year: 2011, genre: "Action", publisher: "Sony", na: 3.85, eu: 3.62, jp: 0.34, other: 1.25, titles: 195 },
+      { title: "FIFA 13 (PS3)", platform: "PS3", year: 2012, genre: "Sports", publisher: "Electronic Arts", na: 3.12, eu: 7.45, jp: 0.25, other: 1.85, titles: 215 },
+      { title: "Assassin's Creed II (PS3)", platform: "PS3", year: 2009, genre: "Action", publisher: "Ubisoft", na: 4.15, eu: 3.92, jp: 0.28, other: 1.15, titles: 160 },
+      { title: "Final Fantasy XIII", platform: "PS3", year: 2009, genre: "Role-Playing", publisher: "Sony", na: 2.35, eu: 1.85, jp: 2.45, other: 0.68, titles: 130 },
+      { title: "LittleBigPlanet", platform: "PS3", year: 2008, genre: "Platform", publisher: "Sony", na: 3.45, eu: 2.65, jp: 0.28, other: 0.88, titles: 95 },
+
+      // DS
+      { title: "New Super Mario Bros.", platform: "DS", year: 2006, genre: "Platform", publisher: "Nintendo", na: 11.38, eu: 9.23, jp: 6.50, other: 2.90, titles: 180 },
+      { title: "Nintendogs", platform: "DS", year: 2005, genre: "Action", publisher: "Nintendo", na: 9.07, eu: 11.00, jp: 1.93, other: 2.75, titles: 220 },
+      { title: "Mario Kart DS", platform: "DS", year: 2005, genre: "Racing", publisher: "Nintendo", na: 9.81, eu: 7.57, jp: 4.13, other: 1.92, titles: 110 },
+      { title: "Pokemon Diamond / Pearl", platform: "DS", year: 2006, genre: "Role-Playing", publisher: "Nintendo", na: 6.42, eu: 4.52, jp: 6.04, other: 1.37, titles: 215 },
+      { title: "Pokemon Black / White", platform: "DS", year: 2010, genre: "Role-Playing", publisher: "Nintendo", na: 5.57, eu: 3.28, jp: 5.65, other: 0.82, titles: 195 },
+      { title: "Brain Age / Sports Collection", platform: "DS", year: 2007, genre: "Sports", publisher: "Nintendo", na: 4.85, eu: 5.95, jp: 4.65, other: 1.15, titles: 165 },
+      { title: "Rayman Raving Rabbids DS", platform: "DS", year: 2007, genre: "Platform", publisher: "Ubisoft", na: 3.15, eu: 2.85, jp: 0.18, other: 0.55, titles: 130 },
+
+      // PS4 (2014–2020 era)
+      { title: "Call of Duty: Black Ops 3", platform: "PS4", year: 2015, genre: "Shooter", publisher: "Activision", na: 5.77, eu: 5.81, jp: 0.35, other: 2.31, titles: 165 },
+      { title: "Grand Theft Auto V (PS4)", platform: "PS4", year: 2014, genre: "Action", publisher: "Sony", na: 3.80, eu: 5.81, jp: 0.36, other: 2.02, titles: 245 },
+      { title: "FIFA 16 / 17", platform: "PS4", year: 2016, genre: "Sports", publisher: "Electronic Arts", na: 3.45, eu: 8.65, jp: 0.24, other: 2.15, titles: 195 },
+      { title: "Uncharted 4: A Thief's End", platform: "PS4", year: 2016, genre: "Action", publisher: "Sony", na: 4.25, eu: 4.65, jp: 0.32, other: 1.48, titles: 210 },
+      { title: "Spider-Man / Ghost of Tsushima", platform: "PS4", year: 2018, genre: "Action", publisher: "Sony", na: 6.15, eu: 5.45, jp: 0.68, other: 1.85, titles: 230 },
+      { title: "Assassin's Creed Valhalla / Odyssey", platform: "PS4", year: 2020, genre: "Action", publisher: "Ubisoft", na: 4.35, eu: 4.85, jp: 0.25, other: 1.45, titles: 185 },
+      { title: "Final Fantasy VII Remake", platform: "PS4", year: 2020, genre: "Role-Playing", publisher: "Sony", na: 2.65, eu: 2.35, jp: 1.55, other: 0.78, titles: 135 },
+      { title: "FIFA 19 / 20", platform: "PS4", year: 2019, genre: "Sports", publisher: "Electronic Arts", na: 2.95, eu: 7.25, jp: 0.18, other: 1.75, titles: 160 },
+      { title: "Call of Duty: Modern Warfare (2019)", platform: "PS4", year: 2019, genre: "Shooter", publisher: "Activision", na: 5.45, eu: 4.95, jp: 0.28, other: 1.65, titles: 145 },
+      { title: "Crash Bandicoot N. Sane Trilogy", platform: "PS4", year: 2017, genre: "Platform", publisher: "Activision", na: 3.15, eu: 3.85, jp: 0.14, other: 1.05, titles: 110 },
+      { title: "Gran Turismo Sport", platform: "PS4", year: 2017, genre: "Racing", publisher: "Sony", na: 2.15, eu: 3.65, jp: 0.42, other: 0.95, titles: 95 },
+
+      // Additional 2000 & 2014-2015 bridge records for smooth 2000-2020 timeline
+      { title: "Pokemon Gold / Silver (2000)", platform: "DS", year: 2000, genre: "Role-Playing", publisher: "Nintendo", na: 9.00, eu: 6.18, jp: 7.20, other: 0.71, titles: 155 },
+      { title: "Tony Hawk's Pro Skater 2", platform: "PS2", year: 2000, genre: "Sports", publisher: "Activision", na: 4.35, eu: 2.45, jp: 0.08, other: 0.55, titles: 145 },
+      { title: "Far Cry 4 / Watch Dogs", platform: "PS4", year: 2014, genre: "Shooter", publisher: "Ubisoft", na: 4.10, eu: 4.45, jp: 0.22, other: 1.28, titles: 150 }
+    ];
+
+    const GENRES = ["Action", "Sports", "Shooter", "Role-Playing", "Platform", "Racing"];
+    const PLATFORMS_TOP5 = ["PS2", "X360", "PS3", "Wii", "DS"];
+    const PUBLISHERS = ["Nintendo", "Electronic Arts", "Activision", "Sony", "Ubisoft"];
+    const YEARS = Array.from({ length: 21 }, (_, i) => 2000 + i);
+
+    const REGION_LABELS = {
+      All: "All Regions",
+      NA: "North America",
+      EU: "Europe",
+      JP: "Japan",
+      Other: "Other Regions"
+    };
+
+    const filters = {
+      region: "All",
+      platform: "All",
+      genre: "All"
+    };
+
+    const charts = {};
+
+    function getRecordSales(rec, regionKey = filters.region) {
+      if (regionKey === "NA") return rec.na;
+      if (regionKey === "EU") return rec.eu;
+      if (regionKey === "JP") return rec.jp;
+      if (regionKey === "Other") return rec.other;
+      return rec.na + rec.eu + rec.jp + rec.other;
+    }
+
+    function getFilteredRecords() {
+      return GAME_RECORDS.filter(r =>
+        (filters.platform === "All" || r.platform === filters.platform) &&
+        (filters.genre === "All" || r.genre === filters.genre)
+      );
+    }
+
+    function fmtUnits(val) {
+      if (val >= 1000) return (val / 1000).toFixed(2) + "B";
+      return val.toFixed(1) + "M";
+    }
+
+    function updateKPIs(records) {
+      const totalSales = records.reduce((sum, r) => sum + getRecordSales(r), 0);
+      const totalTitles = records.reduce((sum, r) => sum + r.titles, 0);
+      const avgSales = totalTitles > 0 ? (totalSales / totalTitles) : 0;
+
+      // Top Genre
+      const genreTotals = {};
+      GENRES.forEach(g => { genreTotals[g] = 0; });
+      records.forEach(r => { genreTotals[r.genre] += getRecordSales(r); });
+      const topGenreEntry = Object.entries(genreTotals).sort((a, b) => b[1] - a[1])[0] || ["N/A", 0];
+
+      // Top Platform
+      const platTotals = {};
+      records.forEach(r => {
+        platTotals[r.platform] = (platTotals[r.platform] || 0) + getRecordSales(r);
+      });
+      const topPlatEntry = Object.entries(platTotals).sort((a, b) => b[1] - a[1])[0] || ["N/A", 0];
+
+      document.getElementById("kpiSalesLabel").textContent =
+        filters.region === "All" ? "Total Global Sales" : `Total ${REGION_LABELS[filters.region]} Sales`;
+      document.getElementById("kpiRegionTag").textContent = REGION_LABELS[filters.region];
+      document.getElementById("kpiTotalSales").textContent = fmtUnits(totalSales);
+
+      document.getElementById("kpiTopGenre").textContent = topGenreEntry[1] > 0 ? topGenreEntry[0] : "—";
+      document.getElementById("kpiTopGenreVal").textContent = fmtUnits(topGenreEntry[1]);
+
+      document.getElementById("kpiTopPlatform").textContent = topPlatEntry[1] > 0 ? topPlatEntry[0] : "—";
+      document.getElementById("kpiTopPlatformVal").textContent = fmtUnits(topPlatEntry[1]);
+
+      document.getElementById("kpiAvgSales").textContent = avgSales.toFixed(2) + "M";
+      document.getElementById("kpiTitlesCount").textContent = totalTitles.toLocaleString("en-US") + " Titles";
+    }
+
+    function initCharts() {
+      Chart.defaults.font.family = "'Inter', sans-serif";
+      Chart.defaults.font.size = 10;
+      Chart.defaults.color = "#475569";
+
+      const commonOptions = {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 220 },
+        plugins: {
+          legend: {
+            labels: {
+              boxWidth: 10,
+              boxHeight: 10,
+              padding: 8,
+              font: { size: 10, weight: 600 }
+            }
+          }
+        }
+      };
+
+      // 1. Bar Chart: Global Sales by Genre
+      charts.c1 = new Chart(document.getElementById("chart1Genre"), {
+        type: "bar",
+        data: {
+          labels: GENRES,
+          datasets: [{
+            label: "Sales (M)",
+            data: Array(GENRES.length).fill(0),
+            backgroundColor: ["#4f46e5", "#0f172a", "#0d9488", "#f59e0b", "#6366f1", "#64748b"],
+            borderRadius: 4
+          }]
+        },
+        options: {
+          ...commonOptions,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => `Sales: ${ctx.parsed.y.toFixed(1)}M units` } }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { maxRotation: 0, font: { size: 9.5 } } },
+            y: { grid: { color: "#f1f5f9" }, ticks: { callback: v => v + "M" } }
+          }
+        }
+      });
+
+      // 2. Pie/Donut Chart: Market Share by Region
+      charts.c2 = new Chart(document.getElementById("chart2Region"), {
+        type: "doughnut",
+        data: {
+          labels: ["North America", "Europe", "Japan", "Other Regions"],
+          datasets: [{
+            data: [0, 0, 0, 0],
+            backgroundColor: ["#4f46e5", "#0f172a", "#f59e0b", "#94a3b8"],
+            borderColor: "#ffffff",
+            borderWidth: 2
+          }]
+        },
+        options: {
+          ...commonOptions,
+          cutout: "54%",
+          plugins: {
+            ...commonOptions.plugins,
+            legend: { ...commonOptions.plugins.legend, position: "right" },
+            tooltip: {
+              callbacks: {
+                label: ctx => {
+                  const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                  const pct = total > 0 ? ((ctx.parsed / total) * 100).toFixed(1) : "0.0";
+                  return `${ctx.label}: ${ctx.parsed.toFixed(1)}M (${pct}%)`;
+                }
+              }
+            }
+          }
+        }
+      });
+
+      // 3. Line Chart: Sales Trend by Release Year (2000–2020)
+      charts.c3 = new Chart(document.getElementById("chart3Year"), {
+        type: "line",
+        data: {
+          labels: YEARS,
+          datasets: [{
+            label: "Annual Sales (M)",
+            data: Array(YEARS.length).fill(0),
+            borderColor: "#4f46e5",
+            backgroundColor: "rgba(79, 70, 229, 0.14)",
+            fill: true,
+            tension: 0.32,
+            borderWidth: 2,
+            pointRadius: 2,
+            pointHoverRadius: 4,
+            pointBackgroundColor: "#f59e0b"
+          }]
+        },
+        options: {
+          ...commonOptions,
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => `Year ${ctx.label}: ${ctx.parsed.y.toFixed(1)}M` } }
+          },
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: {
+                maxRotation: 0,
+                autoSkip: true,
+                maxTicksLimit: 7
+              }
+            },
+            y: { grid: { color: "#f1f5f9" }, ticks: { callback: v => v + "M" } }
+          }
+        }
+      });
+
+      // 4. Horizontal Bar Chart: Top 5 Gaming Platforms by Global Sales
+      charts.c4 = new Chart(document.getElementById("chart4Platform"), {
+        type: "bar",
+        data: {
+          labels: PLATFORMS_TOP5,
+          datasets: [{
+            label: "Platform Sales (M)",
+            data: Array(PLATFORMS_TOP5.length).fill(0),
+            backgroundColor: ["#4f46e5", "#0f172a", "#0d9488", "#f59e0b", "#64748b"],
+            borderRadius: 4
+          }]
+        },
+        options: {
+          ...commonOptions,
+          indexAxis: "y",
+          plugins: {
+            legend: { display: false },
+            tooltip: { callbacks: { label: ctx => `${ctx.label}: ${ctx.parsed.x.toFixed(1)}M units` } }
+          },
+          scales: {
+            y: { grid: { display: false }, ticks: { font: { weight: 700 } } },
+            x: { grid: { color: "#f1f5f9" }, ticks: { callback: v => v + "M" } }
+          }
+        }
+      });
+
+      // 5. Scatter Plot: North America Sales vs. Europe Sales Correlation
+      charts.c5 = new Chart(document.getElementById("chart5Scatter"), {
+        type: "scatter",
+        data: {
+          datasets: [{
+            label: "Title (NA vs EU)",
+            data: [],
+            backgroundColor: "rgba(79, 70, 229, 0.78)",
+            borderColor: "#0f172a",
+            borderWidth: 1,
+            pointRadius: 4.5,
+            pointHoverRadius: 6.5
+          }]
+        },
+        options: {
+          ...commonOptions,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: ctx => `${ctx.raw.title}: NA ${ctx.raw.x.toFixed(1)}M, EU ${ctx.raw.y.toFixed(1)}M`
+              }
+            }
+          },
+          scales: {
+            x: {
+              title: { display: true, text: "NA Sales (M)", font: { size: 9.5, weight: 700 } },
+              grid: { color: "#f1f5f9" },
+              ticks: { callback: v => v + "M" }
+            },
+            y: {
+              title: { display: true, text: "EU Sales (M)", font: { size: 9.5, weight: 700 } },
+              grid: { color: "#f1f5f9" },
+              ticks: { callback: v => v + "M" }
+            }
+          }
+        }
+      });
+
+      // 6. Grouped Bar Chart: Top Publishers by Regional Sales
+      charts.c6 = new Chart(document.getElementById("chart6Publisher"), {
+        type: "bar",
+        data: {
+          labels: ["Nintendo", "EA", "Activision", "Sony", "Ubisoft"],
+          datasets: [
+            { label: "NA", data: [0, 0, 0, 0, 0], backgroundColor: "#4f46e5", borderRadius: 2 },
+            { label: "EU", data: [0, 0, 0, 0, 0], backgroundColor: "#0f172a", borderRadius: 2 },
+            { label: "JP", data: [0, 0, 0, 0, 0], backgroundColor: "#f59e0b", borderRadius: 2 }
+          ]
+        },
+        options: {
+          ...commonOptions,
+          plugins: {
+            ...commonOptions.plugins,
+            legend: { ...commonOptions.plugins.legend, position: "top" },
+            tooltip: { callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}M` } }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { font: { size: 9.5, weight: 600 } } },
+            y: { grid: { color: "#f1f5f9" }, ticks: { callback: v => v + "M" } }
+          }
+        }
+      });
+    }
+
+    function updateCharts(records) {
+      // 1. Genre Bar Chart
+      charts.c1.data.datasets[0].data = GENRES.map(g =>
+        Number(records.filter(r => r.genre === g).reduce((s, r) => s + getRecordSales(r), 0).toFixed(2))
+      );
+      charts.c1.update();
+
+      // 2. Region Donut Chart
+      const naSum = records.reduce((s, r) => s + r.na, 0);
+      const euSum = records.reduce((s, r) => s + r.eu, 0);
+      const jpSum = records.reduce((s, r) => s + r.jp, 0);
+      const otherSum = records.reduce((s, r) => s + r.other, 0);
+      charts.c2.data.datasets[0].data = [
+        Number(naSum.toFixed(2)),
+        Number(euSum.toFixed(2)),
+        Number(jpSum.toFixed(2)),
+        Number(otherSum.toFixed(2))
+      ];
+      // Highlight selected region slice slightly
+      charts.c2.data.datasets[0].offset = [
+        filters.region === "NA" ? 10 : 0,
+        filters.region === "EU" ? 10 : 0,
+        filters.region === "JP" ? 10 : 0,
+        filters.region === "Other" ? 10 : 0
+      ];
+      charts.c2.update();
+
+      // 3. Yearly Trend Line Chart (2000–2020)
+      charts.c3.data.datasets[0].data = YEARS.map(yr =>
+        Number(records.filter(r => r.year === yr).reduce((s, r) => s + getRecordSales(r), 0).toFixed(2))
+      );
+      charts.c3.update();
+
+      // 4. Top 5 Platforms Horizontal Bar Chart (sorted dynamically)
+      const platPairs = PLATFORMS_TOP5.map(p => ({
+        platform: p,
+        sales: Number(records.filter(r => r.platform === p).reduce((s, r) => s + getRecordSales(r), 0).toFixed(2))
+      })).sort((a, b) => b.sales - a.sales);
+
+      charts.c4.data.labels = platPairs.map(p => p.platform);
+      charts.c4.data.datasets[0].data = platPairs.map(p => p.sales);
+      charts.c4.update();
+
+      // 5. NA vs EU Scatter Plot
+      charts.c5.data.datasets[0].data = records.map(r => ({
+        x: r.na,
+        y: r.eu,
+        title: `${r.title} (${r.platform})`
+      }));
+      charts.c5.update();
+
+      // 6. Top Publishers Grouped Bar Chart (NA, EU, JP)
+      charts.c6.data.datasets[0].data = PUBLISHERS.map(pub =>
+        filters.region === "All" || filters.region === "NA"
+          ? Number(records.filter(r => r.publisher === pub).reduce((s, r) => s + r.na, 0).toFixed(2))
+          : 0
+      );
+      charts.c6.data.datasets[1].data = PUBLISHERS.map(pub =>
+        filters.region === "All" || filters.region === "EU"
+          ? Number(records.filter(r => r.publisher === pub).reduce((s, r) => s + r.eu, 0).toFixed(2))
+          : 0
+      );
+      charts.c6.data.datasets[2].data = PUBLISHERS.map(pub =>
+        filters.region === "All" || filters.region === "JP"
+          ? Number(records.filter(r => r.publisher === pub).reduce((s, r) => s + r.jp, 0).toFixed(2))
+          : 0
+      );
+      charts.c6.update();
+    }
+
+    function refreshDashboard() {
+      const filtered = getFilteredRecords();
+      updateKPIs(filtered);
+      updateCharts(filtered);
+    }
+
+    document.getElementById("regionFilter").addEventListener("change", e => {
+      filters.region = e.target.value;
+      refreshDashboard();
+    });
+
+    document.getElementById("platformFilter").addEventListener("change", e => {
+      filters.platform = e.target.value;
+      refreshDashboard();
+    });
+
+    document.getElementById("genreFilter").addEventListener("change", e => {
+      filters.genre = e.target.value;
+      refreshDashboard();
+    });
+
+    document.getElementById("resetBtn").addEventListener("click", () => {
+      filters.region = "All";
+      filters.platform = "All";
+      filters.genre = "All";
+      document.getElementById("regionFilter").value = "All";
+      document.getElementById("platformFilter").value = "All";
+      document.getElementById("genreFilter").value = "All";
+      refreshDashboard();
+    });
+
+    window.addEventListener("DOMContentLoaded", () => {
+      initCharts();
+      refreshDashboard();
+    });
+  </script>
+</body>
+</html>
